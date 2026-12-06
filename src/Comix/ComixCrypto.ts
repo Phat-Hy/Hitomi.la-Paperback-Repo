@@ -3,12 +3,16 @@
 export interface ComixKeyConfig {
     version: string
     key: string
+    sep?: string
+    prefix?: string
     updated_at?: number
 }
 
-const DEFAULT_KEY_B64 = 'qyLDYIqn0ar1nAcc98wLApdPbgvcQijmQQouyW/Uh8Wp5bnwf4lI3neVMaxd0cZrp3HoHkugiCbLNExHcp7TH75kCFmxOejv6ZFY+PAPbSs/JqTeMhTwWexB/c4mxINQv8dUKZftZzRAIAoTH9s5Zs7mNmajBA/+bkSNoxAyvLyQ4SC0WGbutLbkqcFhxwSk7h86jXWGtfsG44DA1kLPG4d4xGSMtP/FdDN1P+aQ6HsEqzmiprGqXOsTnvO6RRLDQ9HoEI4THOopY6nce92E+/bNs4jpMBP0ObiHO0jk9RyQKQG7GUJK+A/wuMCQL3d8fXJzBIdL+i6QDECPDHMGayZlh5jQGbtRwK7LYqvw8C6EKRkAKRXGDWmFOpK1FB+f7zce9D19ghgrOrep1QROGxpLjhWg/dKdOzFvaVoNFmBGI02ADrPA1RvRuvPE8iuptzR8s1F6PIeJnuDyD1/kR/LNuGqGOnp3u8152vHY4SPqP/DFo3rvMxLrMUdSp1iqUcN2rnkkK0Lk0j1qCqX6WiqdE1FQUcSlG1r3TrK4NhamGmSDzEvzDQNx9EmO59u/QinSghAqA3ahdPye4Vrcr16fj+41rzSXaKeR4UZAqujTOOFm48VJkr3GBgaZpUhQTXGk5jhkoWY3+AkIQbp8v7guko4GJ543hfrjdC/GjDmXfunw9bJ2V88heObKWhF1v8d5wucKFw7BdJ8z0rmtucLa9yPn1NSj6B670M/0teKUKXzQLzw2SJNP9rRhvQLOwbuFcPKjbbtYE6OOmyse58zrACMkOp9fZ35MWO+pXpn3408OmWXdpvH6I8FnblZ5kxrparYmJIE063I0SzIjEm4xkLP5gO692lLuLGKigpKg2EFh+bbnobHanZYep4sSjyYuGaOChcflToWlRljVVZyL4MSfJzYp9gYTGW4HpCMRDlBKSX0ona4JKXk9ps8cYrP8h300bMXhzFQK3v15XQHKq+XfKblpIMWhegcJHQTsg+0k13gtgZo/MCsrg73sZPBbipRk7SoJaulsIfk9fTv8DUSVm6+sB3LQyijAvI+FN8qAAC+eyNVJn9CG9VbG7aAHf0+6v6XsrWAK13dP4il6e++L+beQJoA6Wd6aNfcxVBLNdGy7U4lrh1qpTovvncNNobeHTorr5rbAOL2Pyzl1OQRXWe18lOTFY0Vwgnpz9EsIdzgvkdEUDKZU2XjsyQ6lA/EmV9jbr7hjcDcUuUOEa2lWUZhJQOuN8bywi+NHuJNAUz1Kc0sgpSJO0U71Dqx+V/wCd+2lolAvJ3MoavSrZtXUhyefKm2BtARqgYqeqCDr5b24sN5AplphmhKojKYTmfu5ko85i2G7+99h3pXlRYzPj19B8kupnKqnNcnCK6ZrAgXY7wOSqMQ7l3uXG0oiPUEb5cYnmGJ4WB+qRNepkYv+Cwr4Q3WJOALb6gU='
-const DEFAULT_VERSION = 'dmi'
-const DEFAULT_UPDATED_AT = 1795247014265
+const DEFAULT_KEY_B64 = '9eIMzjWX/IPJ7mPEzMFSD3odmpSEKpEiAJhXF0by55Mar0Mq/JLfFNx4JLRGwdAfFJZhV77jPp8wHS9j4Dnap0itSsf4L4d0QR8e37rvQc+6llI/a2LyFPgOP9KznAjTWYW3k95KiiMcOx0qiHHuL/BFwdW8aWSOMN/Guf7P8CpDrhW+/H1uwwswVewVe7HSFbc7md7nZrzRCjPGQP0Z6d75a+axx6seeaxZ960XD/MfrYy8fbFyIhcZ4QfaYTPheBskQr3a82ILjZ8zr3/O7vGiJ8i+1FLXfr9A3S0uoZjJTzCredAXA7G29GiCwL2FIu3s3eqAJoAAAWVYGYdGhYkCJ8h7hlP1if1Md2r3PKxFand54BnXYozZQDiBbbKOPhr3elA6CAXFoXCX5LJjw6zrQhZdI8oP/zwuGCx9mBeVjTH19s10YJEsaCT9u1WfVSvUQFqY0Cfb2kV1rqMWZZCYpDLZEeZvqHWS3lPVTNeVfJIYMCUgmzSGNtYqIPaS4egGrOnnuufzb6LOV7vt7TL3YbLl7iAlxR/5IozWbzqvOE1K7BjoB1rk4DzoCpyUhQsPhE0pu7tRuvqGVlV34EwFT7he2j5jmeI52d7t/UwpUGUDjw631htS2ALwjEc6Y63h+cuRNuLqIPY5j4kuSfGvP1HRhBUw54ku3k/HOYvr5y3B/u9c5HnVqAcNu9uCYhVEcUG1q3qsT6UPhg7LvCMEO7oXGd9NSUynWGJa3vegxz/vK9MONqtWGYTgDplXaOvd0J/+eeVTwKknmzNfg1LhPAgA7eHdKQ3cLgg7nhfe6voTwTtSSRl0kOqszDMcx7QvDEO+cH/RzpznICdIIHeqWGCuGk4/kw8PDIiU3ZdhEFv0Wb7BhQQamePhx+7Xss3NmzyCFs9PAolT1B7mcOvfiDrLvet8CkttuavEMCe3xgFrDux+InFIFkTr4JfVF36bkwPHq/wCudcyJPAZdaCw/ex++fSucOQC567aUEL/YWzQg7AKU5tXfBMOYb64JvcQs7yj6BiNwY/cIdAZBA2LwLxkX7yoHPQmzlZwCVcQOCdUKW0+qDBzD2jfTt9/HUl0YT3cVi/hL1nFFD8I3I1oSd+SE0pf6f5Jih5uNdZ7f5JLEifIcKJs1VuseR/g0cY8cJdEiJGWcTeUCBlNJYneLX1I6YWocLzQb/b229L+NWLBkz0m69iGQKP9kiqvfyIKiWPaPJ0Z3xbMHgCr66mrZm0uJIR2x/SOcMNhvN/7Eguu04mxGSGkbjuB2E9JurZVlHPP8OU6QLj+90IkaKtlDj+vZ6qDGSmLEWt4Ela95j4F0tzuoEWBlYPzxP07dN/EfQN4rKb+/2uRiCha+R9pEvn2JnLdkcns4KK+W/uSjCNIXeodkOw4nqM1BjajiIA9WuivNalYWcZGbbj50OwkeG3Ho+0wMRwS9SzwqzE='
+const DEFAULT_VERSION = '6ew'
+const DEFAULT_SEP = '~'
+const DEFAULT_PREFIX = 'z|'
+const DEFAULT_UPDATED_AT = 1796567813763
 const Fj = 1024
 const Hj = new Uint32Array([
     1116352408, 1899447441, 3049323471, 3921009573, 961987163, 1508970993, 2453635748, 2870763221,
@@ -44,6 +48,8 @@ function base64ToUint8(b64: string): Uint8Array {
 
 let activeVersion: string = DEFAULT_VERSION
 let activeKeyBytes: Uint8Array = base64ToUint8(DEFAULT_KEY_B64)
+let activeSep: string = DEFAULT_SEP
+let activePrefix: string = DEFAULT_PREFIX
 let activeUpdatedAt: number = DEFAULT_UPDATED_AT
 
 /**
@@ -64,6 +70,8 @@ export function updateComixKey(cfg: ComixKeyConfig): boolean {
         if (decoded.length >= 1088) {
             activeVersion = cfg.version
             activeKeyBytes = decoded
+            activeSep = typeof cfg.sep === 'string' && cfg.sep.length > 0 ? cfg.sep : '.'
+            activePrefix = typeof cfg.prefix === 'string' ? cfg.prefix : ''
             if (incoming > 0) activeUpdatedAt = incoming
             return true
         }
@@ -172,7 +180,180 @@ function Wj(key: Uint8Array, path: string): string {
 }
 
 export function signPath(path: string): string {
-    return activeVersion + '.' + Wj(activeKeyBytes, path)
+    return activeVersion + activeSep + Wj(activeKeyBytes, activePrefix + path)
+}
+
+function bytesToUtf8(bytes: Uint8Array): string {
+    if (typeof TextDecoder !== 'undefined') {
+        try {
+            return new TextDecoder().decode(bytes)
+        } catch (_) {}
+    }
+    let out = ''
+    for (let i = 0; i < bytes.length; i++) {
+        const b1 = bytes[i]
+        if (b1 < 0x80) {
+            out += String.fromCharCode(b1)
+        } else if (b1 >= 0xc0 && b1 < 0xe0) {
+            const b2 = bytes[++i]
+            out += String.fromCharCode(((b1 & 0x1f) << 6) | (b2 & 0x3f))
+        } else if (b1 >= 0xe0 && b1 < 0xf0) {
+            const b2 = bytes[++i]
+            const b3 = bytes[++i]
+            out += String.fromCharCode(((b1 & 0x0f) << 12) | ((b2 & 0x3f) << 6) | (b3 & 0x3f))
+        } else if (b1 >= 0xf0) {
+            const b2 = bytes[++i]
+            const b3 = bytes[++i]
+            const b4 = bytes[++i]
+            const cp = ((b1 & 0x07) << 18) | ((b2 & 0x3f) << 12) | ((b3 & 0x3f) << 6) | (b4 & 0x3f)
+            out += String.fromCodePoint(cp)
+        }
+    }
+    return out
+}
+
+// Pure-JS RFC 1951 raw DEFLATE decompressor for x-enc: 3 (zero Node/browser deps)
+const LEN_BASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258]
+const LEN_EXTRA = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0]
+const DIST_BASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577]
+const DIST_EXTRA = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13]
+const CL_ORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+
+interface HuffTable {
+    counts: Int32Array
+    symbols: Int32Array
+}
+
+function buildHuff(lengths: number[] | Uint8Array, numSyms: number): HuffTable {
+    const counts = new Int32Array(16)
+    for (let i = 0; i < numSyms; i++) counts[lengths[i]]++
+    counts[0] = 0
+    const offs = new Int32Array(16)
+    for (let len = 1; len <= 15; len++) offs[len] = offs[len - 1] + counts[len - 1]
+    const symbols = new Int32Array(numSyms)
+    for (let sym = 0; sym < numSyms; sym++) {
+        const len = lengths[sym]
+        if (len !== 0) symbols[offs[len]++] = sym
+    }
+    return { counts, symbols }
+}
+
+const FIXED_LIT_TABLE: HuffTable = (() => {
+    const lens = new Uint8Array(288)
+    for (let i = 0; i <= 143; i++) lens[i] = 8
+    for (let i = 144; i <= 255; i++) lens[i] = 9
+    for (let i = 256; i <= 279; i++) lens[i] = 7
+    for (let i = 280; i <= 287; i++) lens[i] = 8
+    return buildHuff(lens, 288)
+})()
+
+const FIXED_DIST_TABLE: HuffTable = (() => {
+    const lens = new Uint8Array(32).fill(5)
+    return buildHuff(lens, 32)
+})()
+
+function inflateRaw(src: Uint8Array): Uint8Array {
+    let bytePos = 0
+    let bitBuf = 0
+    let bitCount = 0
+
+    const readBits = (n: number): number => {
+        while (bitCount < n) {
+            if (bytePos >= src.length) throw new Error('Unexpected end of deflate stream')
+            bitBuf |= src[bytePos++] << bitCount
+            bitCount += 8
+        }
+        const val = bitBuf & ((1 << n) - 1)
+        bitBuf >>>= n
+        bitCount -= n
+        return val
+    }
+
+    const decodeSym = (t: HuffTable): number => {
+        let code = 0
+        let first = 0
+        let index = 0
+        for (let len = 1; len <= 15; len++) {
+            code |= readBits(1)
+            const count = t.counts[len]
+            if (code - count < first) return t.symbols[index + (code - first)]
+            index += count
+            first = (first + count) << 1
+            code <<= 1
+        }
+        throw new Error('Invalid Huffman code in deflate stream')
+    }
+
+    const out: number[] = []
+    let bfinal = 0
+    do {
+        bfinal = readBits(1)
+        const btype = readBits(2)
+        if (btype === 0) {
+            bitBuf = 0
+            bitCount = 0
+            const len = src[bytePos] | (src[bytePos + 1] << 8)
+            const nlen = src[bytePos + 2] | (src[bytePos + 3] << 8)
+            if ((len ^ 0xffff) !== nlen) throw new Error('Invalid stored block length')
+            bytePos += 4
+            for (let i = 0; i < len; i++) out.push(src[bytePos++])
+        } else if (btype === 1 || btype === 2) {
+            let litTable = FIXED_LIT_TABLE
+            let distTable = FIXED_DIST_TABLE
+            if (btype === 2) {
+                const hlit = readBits(5) + 257
+                const hdist = readBits(5) + 1
+                const hclen = readBits(4) + 4
+                const clLens = new Uint8Array(19)
+                for (let i = 0; i < hclen; i++) clLens[CL_ORDER[i]] = readBits(3)
+                const clTable = buildHuff(clLens, 19)
+                const lens = new Uint8Array(hlit + hdist)
+                let idx = 0
+                while (idx < hlit + hdist) {
+                    const sym = decodeSym(clTable)
+                    if (sym < 16) {
+                        lens[idx++] = sym
+                    } else {
+                        const prev = sym === 16 ? lens[idx - 1] : 0
+                        const rep = sym === 16 ? readBits(2) + 3 : (sym === 17 ? readBits(3) + 3 : readBits(7) + 11)
+                        for (let r = 0; r < rep; r++) lens[idx++] = prev
+                    }
+                }
+                litTable = buildHuff(lens, hlit)
+                distTable = buildHuff(lens.subarray(hlit), hdist)
+            }
+            for (;;) {
+                const sym = decodeSym(litTable)
+                if (sym < 256) {
+                    out.push(sym)
+                } else if (sym === 256) {
+                    break
+                } else {
+                    const lIdx = sym - 257
+                    const len = LEN_BASE[lIdx] + (LEN_EXTRA[lIdx] ? readBits(LEN_EXTRA[lIdx]) : 0)
+                    const dIdx = decodeSym(distTable)
+                    const dist = DIST_BASE[dIdx] + (DIST_EXTRA[dIdx] ? readBits(DIST_EXTRA[dIdx]) : 0)
+                    for (let i = 0; i < len; i++) out.push(out[out.length - dist])
+                }
+            }
+        } else {
+            throw new Error('Invalid deflate block type')
+        }
+    } while (!bfinal)
+
+    return new Uint8Array(out)
+}
+
+export function decryptBinaryPayload<T = any>(bytes: Uint8Array): T {
+    if (!bytes || bytes.length < 3) throw new Error('Protected binary response is too short')
+    const xOffset = ((bytes[0] << 8) | bytes[1]) % Fj
+    const keySub = activeKeyBytes.subarray(64, 1088)
+    const dec = new Uint8Array(bytes.length - 2)
+    for (let i = 0; i < dec.length; i++) {
+        dec[i] = bytes[2 + i] ^ keySub[(xOffset + i) % Fj]
+    }
+    const inflated = inflateRaw(dec)
+    return JSON.parse(bytesToUtf8(inflated))
 }
 
 let Pj: Int8Array | null = null
@@ -225,37 +406,7 @@ export function decryptPayload<T = any>(encStr: string): T {
     }
 
     const decryptedBytes = E.subarray(4, D)
-    let jsonStr = ''
-    if (typeof TextDecoder !== 'undefined') {
-        try {
-            jsonStr = new TextDecoder().decode(decryptedBytes)
-        } catch (_) {
-            jsonStr = ''
-        }
-    }
-    if (!jsonStr) {
-        // Fallback UTF-8 decoder
-        for (let i = 0; i < decryptedBytes.length; i++) {
-            const byte1 = decryptedBytes[i]
-            if (byte1 < 0x80) {
-                jsonStr += String.fromCharCode(byte1)
-            } else if (byte1 >= 0xc0 && byte1 < 0xe0) {
-                const byte2 = decryptedBytes[++i]
-                jsonStr += String.fromCharCode(((byte1 & 0x1f) << 6) | (byte2 & 0x3f))
-            } else if (byte1 >= 0xe0 && byte1 < 0xf0) {
-                const byte2 = decryptedBytes[++i]
-                const byte3 = decryptedBytes[++i]
-                jsonStr += String.fromCharCode(((byte1 & 0x0f) << 12) | ((byte2 & 0x3f) << 6) | (byte3 & 0x3f))
-            } else if (byte1 >= 0xf0) {
-                const byte2 = decryptedBytes[++i]
-                const byte3 = decryptedBytes[++i]
-                const byte4 = decryptedBytes[++i]
-                const codePoint = ((byte1 & 0x07) << 18) | ((byte2 & 0x3f) << 12) | ((byte3 & 0x3f) << 6) | (byte4 & 0x3f)
-                jsonStr += String.fromCodePoint(codePoint)
-            }
-        }
-    }
-    return JSON.parse(jsonStr)
+    return JSON.parse(bytesToUtf8(decryptedBytes))
 }
 
 export function serializeParams(params: Record<string, any>, encode = true): string {

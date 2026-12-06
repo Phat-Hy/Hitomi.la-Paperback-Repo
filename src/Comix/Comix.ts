@@ -22,6 +22,7 @@ import {
     TagSection
 } from '@paperback/types'
 import {
+    decryptBinaryPayload,
     decryptPayload,
     getActiveVersion,
     serializeParams,
@@ -60,7 +61,7 @@ function toError(err: any, fallback: string): Error {
 }
 
 export const ComixInfo: SourceInfo = {
-    version: "1.1.9",
+    version: "1.1.10",
     name: 'Comix',
     icon: 'icon.png',
     author: 'Phat-Hy',
@@ -233,7 +234,27 @@ export class Comix implements
             throw new Error('Comix request was rejected (403). Please tap the Cloud icon on Discover page to verify.')
         }
 
-        if (response.headers?.["x-enc"] === "2" || parsed.e) {
+        const xEnc = response.headers?.['x-enc'] ?? response.headers?.['X-Enc']
+        if (xEnc === '3') {
+            try {
+                let bytes: Uint8Array
+                if (response.rawData) {
+                    bytes = App.createByteArray(response.rawData)
+                } else if (typeof response.data === 'string' && response.data.length > 0) {
+                    bytes = new Uint8Array(response.data.length)
+                    for (let i = 0; i < response.data.length; i++) {
+                        bytes[i] = response.data.charCodeAt(i) & 0xff
+                    }
+                } else {
+                    throw new Error('Empty binary response for x-enc: 3')
+                }
+                return decryptBinaryPayload<T>(bytes)
+            } catch (decErr) {
+                throw toError(decErr, 'Failed to decrypt Comix binary response')
+            }
+        }
+
+        if (xEnc === "2" || parsed.e) {
             try {
                 return decryptPayload<T>(parsed.e || parsed)
             } catch (decErr) {
