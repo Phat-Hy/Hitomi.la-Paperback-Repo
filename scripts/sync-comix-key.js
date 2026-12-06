@@ -591,8 +591,8 @@ function Lj(Z, n) {
     return U;
 }
 
-function signPath(version, keyBytes, requestPath) {
-    const U = new TextEncoder().encode(requestPath);
+function signPath(version, keyBytes, requestPath, sep = '.', prefix = '') {
+    const U = new TextEncoder().encode((prefix || '') + requestPath);
     const x = Kj(Lj(keyBytes, 0), U, 64);
     const hash = Kj(Lj(keyBytes, 32), x, 64);
     let n = '';
@@ -604,14 +604,14 @@ function signPath(version, keyBytes, requestPath) {
         if (i + 1 < hash.length) n += Nj[((15 & b1) << 2) | (b2 >> 6)];
         if (i + 2 < hash.length) n += Nj[63 & b2];
     }
-    return version + '.' + n.slice(0, 16);
+    return version + (sep || '.') + n.slice(0, 16);
 }
 
 // ---------------------------------------------------------------------------
 // live API verification
 // ---------------------------------------------------------------------------
 
-async function testKey(version, keyB64) {
+async function testKey(version, keyB64, sep = '.', prefix = '') {
     let keyBytes;
     try {
         keyBytes = Buffer.from(keyB64, 'base64');
@@ -620,7 +620,7 @@ async function testKey(version, keyB64) {
     }
     if (keyBytes.length !== KEY_LENGTH) return { valid: false, reason: `key_length_${keyBytes.length}` };
 
-    const token = signPath(version, keyBytes, API_PATH);
+    const token = signPath(version, keyBytes, API_PATH, sep, prefix);
     const url = `${SITE}/api/v1${API_PATH}&_=${token}`;
 
     let res;
@@ -915,6 +915,124 @@ function resolveAssetUrl(candidate, baseUrl) {
     }
 }
 
+async function extractKeyFromSecure(secureCode) {
+    const exportMatch = secureCode.match(/export\{([^}]+)\};?\s*$/);
+    if (!exportMatch) throw new Error('secure bundle does not end with an export block');
+    const code = secureCode.replace(
+        /export\{([^}]+)\};?\s*$/,
+        (_, inner) => `globalThis.__EXPORTS__ = {${inner.replace(/(\w+)\s+as\s+(\w+)/g, '$2:$1')}};`
+    );
+
+    let capturedKey = null;
+    let capturedPrefix = '';
+    const OrigTextEncoder = TextEncoder;
+    class SpyTextEncoder extends OrigTextEncoder {
+        encode(str) {
+            if (typeof str === 'string' && str.includes(API_PATH)) {
+                capturedPrefix = str.slice(0, str.indexOf(API_PATH));
+            }
+            return super.encode(str);
+        }
+    }
+
+    const sandbox = {
+        Uint8Array, Uint32Array, Int8Array, Uint16Array, Int16Array, Int32Array, ArrayBuffer, DataView,
+        Array, Object, String, Number, Boolean, Math, Date, RegExp, Error, TypeError, RangeError, Symbol, JSON, Promise, Proxy, Reflect, Map, Set, BigInt,
+        URLSearchParams, TextDecoder, TextEncoder: SpyTextEncoder,
+        atob: typeof atob === 'function' ? atob : (s) => Buffer.from(s, 'base64').toString('binary'),
+        btoa: typeof btoa === 'function' ? btoa : (s) => Buffer.from(s, 'binary').toString('base64'),
+        crypto: globalThis.crypto,
+        performance: globalThis.performance,
+        DecompressionStream: globalThis.DecompressionStream,
+        parseInt, parseFloat, isNaN, isFinite, decodeURIComponent, encodeURIComponent,
+        navigator: { appCodeName: 'Mozilla', userAgent: UA },
+        location: { host: 'comix.to', hostname: 'comix.to', href: `${SITE}/`, origin: SITE, protocol: 'https:' },
+        document: {
+            cookie: '',
+            createElement: () => ({ style: {} }),
+            head: {},
+            body: {},
+            addEventListener: () => {},
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            getElementById: () => null,
+            getElementsByTagName: () => [],
+            documentElement: {}
+        },
+        addEventListener: () => {},
+        dispatchEvent: () => {},
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        setInterval: () => 0,
+        clearInterval: () => {},
+        console
+    };
+    sandbox.globalThis = sandbox;
+    sandbox.window = sandbox;
+    sandbox.self = sandbox;
+
+    const origSubarray = Uint8Array.prototype.subarray;
+    Uint8Array.prototype.subarray = function (...args) {
+        if (this.length === KEY_LENGTH && !capturedKey) {
+            capturedKey = new Uint8Array(this);
+        }
+        return origSubarray.apply(this, args);
+    };
+
+    try {
+        vm.createContext(sandbox);
+        vm.runInContext(code, sandbox, { timeout: 5000 });
+
+        const reqInterceptors = [];
+        const resInterceptors = [];
+        const mockAxios = {
+            interceptors: {
+                request: { use: (ok, err) => reqInterceptors.push({ ok, err }) },
+                response: { use: (ok, err) => resInterceptors.push({ ok, err }) }
+            }
+        };
+        const registerFn = sandbox.__EXPORTS__ && sandbox.__EXPORTS__.r;
+        if (typeof registerFn !== 'function') {
+            throw new Error('secure bundle did not export register function r');
+        }
+        registerFn(mockAxios, () => {});
+        if (reqInterceptors.length === 0 || resInterceptors.length === 0) {
+            throw new Error('secure bundle did not register request/response interceptors');
+        }
+
+        const out = await reqInterceptors[0].ok({
+            method: 'get',
+            url: '/manga',
+            params: { limit: 20, page: 1 }
+        });
+        const token = out && out.params && out.params._;
+        const sepMatch = typeof token === 'string' && token.match(/^([a-zA-Z0-9]+)([.~])([A-Za-z0-9_-]+)$/);
+        if (!sepMatch) {
+            throw new Error(`unexpected signed token from secure bundle: ${String(token)}`);
+        }
+
+        const dummy = new Uint8Array([0, 0, 1, 2, 3, 4]).buffer;
+        try {
+            await resInterceptors[0].ok({ status: 200, headers: { 'x-enc': '3' }, data: dummy, config: out });
+        } catch (_) {
+            // Expected: dummy buffer is not valid compressed JSON, but key.subarray(64, 1088) has already fired.
+        }
+
+        if (!capturedKey || capturedKey.length !== KEY_LENGTH) {
+            throw new Error(`failed to capture ${KEY_LENGTH}-byte key from secure bundle`);
+        }
+
+        const version = sepMatch[1];
+        const sep = sepMatch[2];
+        const prefix = capturedPrefix;
+        const keyB64 = Buffer.from(capturedKey).toString('base64');
+        log(`[Sync] extracted version '${version}' (sep='${sep}', prefix='${prefix}', ${capturedKey.length} bytes via secure-vm)`);
+        return { version, key: keyB64, sep, prefix, strategy: 'secure-vm' };
+    } finally {
+        Uint8Array.prototype.subarray = origSubarray;
+    }
+}
+
 async function extractKeyFromComix() {
     log('[Sync] scraping comix.to for the published signing key...');
 
@@ -947,11 +1065,26 @@ async function extractKeyFromComix() {
     const apicore = await fetchResource(apicoreUrl, 'js', {
         label: 'apicore.js',
         chain: resolveChain('js'),
-        accept: (res) => res.data.includes('Uint8Array(1088)')
+        accept: (res) => res.data.includes('Uint8Array(1088)') || /secure-[a-zA-Z0-9_.-]+\.js/.test(res.data)
     });
 
     log(`[Sync] apicore downloaded (${apicore.data.length} bytes via ${apicore.provider})`);
-    return { ...extractKeyFromApicore(apicore.data), source: { main: mainUrl, apicore: apicoreUrl } };
+
+    const secureMatch = apicore.data.match(/["'](\.?\/?[^"']*secure-[a-zA-Z0-9_.-]+\.js)["']/);
+    if (secureMatch && !apicore.data.includes('Uint8Array(1088)')) {
+        const secureUrl = resolveAssetUrl(secureMatch[1], apicoreUrl);
+        log(`[Sync] secure bundle: ${redact(secureUrl)}`);
+        const secure = await fetchResource(secureUrl, 'js', {
+            label: 'secure.js',
+            chain: resolveChain('js'),
+            accept: (res) => res.data.length > 50000 && res.data.includes('export{')
+        });
+        log(`[Sync] secure downloaded (${secure.data.length} bytes via ${secure.provider})`);
+        const extracted = await extractKeyFromSecure(secure.data);
+        return { ...extracted, source: { main: mainUrl, apicore: apicoreUrl, secure: secureUrl } };
+    }
+
+    return { ...extractKeyFromApicore(apicore.data), sep: '.', prefix: '', source: { main: mainUrl, apicore: apicoreUrl } };
 }
 
 // ---------------------------------------------------------------------------
@@ -1179,8 +1312,15 @@ async function main() {
     if (!local) {
         log('[Sync] no local key config found, performing initial extraction...');
         const scraped = await extractKeyFromComix();
-        const verification = await testKey(scraped.version, scraped.key);
-        writeConfig({ version: scraped.version, key: scraped.key, updated_at: Date.now(), verified: verification.valid === true });
+        const verification = await testKey(scraped.version, scraped.key, scraped.sep, scraped.prefix);
+        writeConfig({
+            version: scraped.version,
+            key: scraped.key,
+            sep: scraped.sep || '.',
+            prefix: scraped.prefix || '',
+            updated_at: Date.now(),
+            verified: verification.valid === true
+        });
         return finish({
             rotated: true,
             reason: 'initial_extract',
@@ -1191,7 +1331,7 @@ async function main() {
     }
 
     log(`[Sync] testing current key (version: ${local.version})...`);
-    const current = await testKey(local.version, local.key);
+    const current = await testKey(local.version, local.key, local.sep || '.', local.prefix || '');
 
     if (current.valid === true && !FORCE) {
         log(`[Sync] key is valid (via ${current.provider}).`);
@@ -1256,7 +1396,7 @@ async function main() {
         return finish({ rotated: false, reason: FORCE ? 'force_same_key' : 'ok', version: local.version, verified: true });
     }
 
-    const verification = await testKey(scraped.version, scraped.key);
+    const verification = await testKey(scraped.version, scraped.key, scraped.sep, scraped.prefix);
     if (verification.valid === false && verification.reason === 'key_retired') {
         throw new Error(`extracted key for '${scraped.version}' was rejected by the live API`);
     }
@@ -1264,7 +1404,7 @@ async function main() {
         // The relaxed strategy reconstructs scope heuristically; a well-formed
         // but wrong key would break every user until the next rotation, so it
         // must never be published on faith.
-        if (scraped.strategy !== 'primary') {
+        if (scraped.strategy !== 'primary' && scraped.strategy !== 'secure-vm') {
             throw new Error(
                 `key extracted via the ${scraped.strategy} strategy could not be verified live ` +
                 `(${verification.reason}); refusing to publish an unverified heuristic result`
@@ -1276,6 +1416,8 @@ async function main() {
     writeConfig({
         version: scraped.version,
         key: scraped.key,
+        sep: scraped.sep || '.',
+        prefix: scraped.prefix || '',
         updated_at: Date.now(),
         verified: verification.valid === true
     });
@@ -1302,6 +1444,7 @@ module.exports = {
     signPath,
     testKey,
     extractKeyFromApicore,
+    extractKeyFromSecure,
     fetchResource,
     validateResponse,
     buildProxyUrl,
