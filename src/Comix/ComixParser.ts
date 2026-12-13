@@ -10,7 +10,7 @@ import {
 } from '@paperback/types'
 
 const BLOCKED_TAGS = /\b(?:mature|adult|18\+|hentai|erotica|smut|ecchi|sex)\b/i
-const COMIX_DOMAIN = 'https://comix.to'
+const COMIX_DOMAIN = 'https://comix.li'
 
 export function formatImageUrl(path?: string): string {
     if (!path || typeof path !== 'string') return ''

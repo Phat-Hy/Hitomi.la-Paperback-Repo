@@ -37,7 +37,7 @@ import {
 } from './ComixParser'
 import { getComixSearchTags } from './ComixTags'
 
-const COMIX_DOMAIN = 'https://comix.to'
+const COMIX_DOMAIN = 'https://comix.li'
 const API_BASE = `${COMIX_DOMAIN}/api/v1`
 
 /**
@@ -61,12 +61,12 @@ function toError(err: any, fallback: string): Error {
 }
 
 export const ComixInfo: SourceInfo = {
-    version: "1.1.10",
+    version: "1.1.11",
     name: 'Comix',
     icon: 'icon.png',
     author: 'Phat-Hy',
     authorWebsite: 'https://github.com/Phat-Hy',
-    description: 'Extension that pulls manga, manhwa, manhua, and comics from comix.to',
+    description: 'Extension that pulls manga, manhwa, manhua, and comics from comix.li',
     contentRating: ContentRating.EVERYONE,
     websiteBaseURL: COMIX_DOMAIN,
     intents: SourceIntents.MANGA_CHAPTERS | SourceIntents.HOMEPAGE_SECTIONS | SourceIntents.CLOUDFLARE_BYPASS_REQUIRED,
@@ -100,7 +100,7 @@ export class Comix implements
             interceptRequest: async (request: Request): Promise<Request> => {
                 if (!request) return request
                 const headers: Record<string, string> = { ...(request.headers ?? {}) }
-                if (request.url && request.url.includes('comix.to')) {
+                if (request.url && /comix\.(li|st|ws|to)/i.test(request.url)) {
                     headers.Referer = `${COMIX_DOMAIN}/`
                     headers.Accept = 'application/json, text/plain, */*'
                 } else {
