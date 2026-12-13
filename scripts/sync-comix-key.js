@@ -64,7 +64,7 @@ const KEYS_PATH = path.join(ROOT_DIR, 'comix_keys.json');
 const BUNDLES_KEYS_PATH = path.join(ROOT_DIR, 'bundles', 'comix_keys.json');
 const REPORT_PATH = path.join(ROOT_DIR, 'comix-sync-report.json');
 
-const SITE = 'https://comix.to';
+const SITE = 'https://comix.li';
 const API_PATH = '/manga?limit=20&page=1';
 const PAGES_KEY_URL = 'https://phat-hy.github.io/Hitomi.la-Paperback-Repo/comix_keys.json';
 const KEY_LENGTH = 1088;
@@ -73,7 +73,7 @@ const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 const BASE_HEADERS = {
     'User-Agent': UA,
     'Accept-Language': 'en-US,en;q=0.9',
-    'Referer': 'https://comix.to/'
+    'Referer': 'https://comix.li/'
 };
 
 const ARGV = new Set(process.argv.slice(2));
@@ -294,7 +294,7 @@ function toTranslateUrl(url) {
     } catch (_) {
         return null;
     }
-    if (!/(^|\.)comix\.to$/i.test(parsed.hostname)) return null;
+    if (!/(^|\.)comix\.(li|st|ws|to)$/i.test(parsed.hostname)) return null;
 
     const proxied = new URL(url);
     proxied.protocol = 'https:';
@@ -946,7 +946,7 @@ async function extractKeyFromSecure(secureCode) {
         DecompressionStream: globalThis.DecompressionStream,
         parseInt, parseFloat, isNaN, isFinite, decodeURIComponent, encodeURIComponent,
         navigator: { appCodeName: 'Mozilla', userAgent: UA },
-        location: { host: 'comix.to', hostname: 'comix.to', href: `${SITE}/`, origin: SITE, protocol: 'https:' },
+        location: { host: 'comix.li', hostname: 'comix.li', href: `${SITE}/`, origin: SITE, protocol: 'https:' },
         document: {
             cookie: '',
             createElement: () => ({ style: {} }),

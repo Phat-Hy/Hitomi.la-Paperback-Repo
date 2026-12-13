@@ -14,7 +14,7 @@
  * `x-proxy-token`.
  */
 
-const ALLOWED_HOST = /(^|\.)comix\.to$/i;
+const ALLOWED_HOST = /(^|\.)comix\.(li|st|ws|to)$/i;
 const BROWSER_UA =
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
 
@@ -54,7 +54,7 @@ export default {
                     'User-Agent': BROWSER_UA,
                     Accept: request.headers.get('accept') || '*/*',
                     'Accept-Language': 'en-US,en;q=0.9',
-                    Referer: 'https://comix.to/',
+                    Referer: `${new URL(target).origin}/`,
                     // Identity keeps the relayed body and headers consistent;
                     // the sync decompresses archived bodies itself anyway.
                     'Accept-Encoding': 'identity'
