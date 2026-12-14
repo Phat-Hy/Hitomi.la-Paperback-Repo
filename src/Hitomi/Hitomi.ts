@@ -35,7 +35,7 @@ const HITOMI_DOMAIN = 'https://hitomi.la'
 const LTN_DOMAIN = 'https://ltn.gold-usergeneratedcontent.net'
 
 export const HitomiInfo: SourceInfo = {
-    version: '1.2.11',
+    version: '1.2.12',
     name: 'Hitomi',
     icon: 'icon.png',
     author: 'Phat-Hy',
@@ -305,21 +305,60 @@ export class Hitomi implements SearchResultsProviding, MangaProviding, ChapterPr
         }
     }
 
-    private ruleToFeedPath(rule: SearchFilterRule): string {
+    private async fetchAllNozomiIds(nozomiPath: string, maxBytes = 2000000): Promise<number[] | null> {
+        const cleanPath = nozomiPath.replace(/^\/+/, '')
+        try {
+            const req = App.createRequest({
+                url: `${LTN_DOMAIN}/${cleanPath}?r=0-${maxBytes - 1}`,
+                method: 'GET',
+                headers: {
+                    Range: `bytes=0-${maxBytes - 1}`,
+                    Referer: `${HITOMI_DOMAIN}/`
+                }
+            })
+            const res = await this.requestManager.schedule(req, 1)
+            if (res.status >= 400) return null
+            const bytes = responseToUint8Array(res)
+            if (!bytes || bytes.length < 4) return null
+
+            const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+            const ids: number[] = []
+            for (let i = 0; i + 4 <= dv.byteLength; i += 4) {
+                ids.push(dv.getInt32(i, false))
+            }
+            return ids
+        } catch {
+            return null
+        }
+    }
+
+    private ruleToFeedPath(rule: SearchFilterRule, lang = 'all'): string {
         const enc = encodeURIComponent(rule.value)
+        const encLang = encodeURIComponent(lang)
         if (rule.namespace === 'female' || rule.namespace === 'male') {
-            return `tag/${rule.namespace}:${enc}-all`
+            return `tag/${rule.namespace}:${enc}-${encLang}`
         }
         if (rule.namespace === 'language') {
             return `index-${enc}`
         }
         if (rule.namespace === 'type') {
-            return `type/${enc}-all`
+            return `type/${enc}-${encLang}`
         }
         if (rule.namespace === 'tag') {
-            return `tag/${enc}-all`
+            return `tag/${enc}-${encLang}`
         }
-        return `${rule.namespace}/${enc}-all`
+        return `${rule.namespace}/${enc}-${encLang}`
+    }
+
+    private async fetchRuleNozomiIds(rule: SearchFilterRule, lang?: string): Promise<{ ids: number[]; usedLang: boolean }> {
+        if (lang && rule.namespace !== 'language') {
+            const langIds = await this.fetchAllNozomiIds(`${this.ruleToFeedPath(rule, lang)}.nozomi`)
+            if (langIds && langIds.length > 0) {
+                return { ids: langIds, usedLang: true }
+            }
+        }
+        const allIds = await this.fetchAllNozomiIds(`${this.ruleToFeedPath(rule, 'all')}.nozomi`)
+        return { ids: allIds || [], usedLang: false }
     }
 
     private async buildPartialSourceManga(id: number): Promise<PartialSourceManga | null> {
@@ -674,19 +713,25 @@ export class Hitomi implements SearchResultsProviding, MangaProviding, ChapterPr
             }
         }
 
-        // 3. No title keywords, but namespace rules present (e.g. "language:english female:milf" or filter tag selections)
+        // 3. No title keywords, but namespace rules present (e.g. "language:english female:mother female:netorare" or filter tag selections)
         if (rules.length > 0) {
-            const primaryRule = rules.find(r => !r.negative && r.namespace !== 'language') || rules.find(r => !r.negative)
-            if (primaryRule) {
+            const posRules = rules.filter(r => !r.negative)
+            const negRules = rules.filter(r => r.negative)
+            const langRule = posRules.find(r => r.namespace === 'language')
+            const posNonLang = posRules.filter(r => r.namespace !== 'language')
+
+            // Single positive rule with no other rules: stream 50 IDs per page directly
+            if (posRules.length === 1 && negRules.length === 0) {
+                const primaryRule = posRules[0]!
                 const basePath = this.ruleToFeedPath(primaryRule)
                 const nozomiPath = `${basePath}.nozomi`
                 const rawIds = await this.fetchNozomiIds(nozomiPath, 1, 50)
                 if (rawIds.length > 0) {
                     const filteredItems = await Promise.all(
-                        rawIds.map(id => this.buildFilteredPartialManga(id, rules))
+                        rawIds.map(id => this.buildPartialSourceManga(id))
                     )
                     const valid = filteredItems.filter((item): item is PartialSourceManga => item !== null)
-                    const nextMetadata = rawIds.length >= 50 ? { nozomiPath, page: 2, rules } : undefined
+                    const nextMetadata = rawIds.length >= 50 ? { nozomiPath, page: 2, rules: [] } : undefined
                     return App.createPagedResults({
                         results: valid,
                         metadata: nextMetadata
@@ -697,15 +742,68 @@ export class Hitomi implements SearchResultsProviding, MangaProviding, ChapterPr
                 try {
                     const atomPath = `${basePath}.atom`
                     const items = await this.fetchAtomSection(atomPath, 25)
-                    const filtered = await Promise.all(
-                        items.map(async m => {
-                            const g = await this.fetchGallery(m.mangaId)
-                            return this.matchesGalleryFilters(g, rules) ? m : null
-                        })
-                    )
-                    const valid = filtered.filter((item): item is PartialSourceManga => item !== null)
-                    return App.createPagedResults({ results: valid })
+                    return App.createPagedResults({ results: items })
                 } catch {}
+            } else if (posRules.length > 0) {
+                // Multi-rule intersection using .nozomi binary ID feeds
+                const lang = langRule?.value
+                const targetRules = posNonLang.length > 0 ? posNonLang : [langRule!]
+                const fetched = await Promise.all(
+                    targetRules.map(r => this.fetchRuleNozomiIds(r, lang))
+                )
+
+                let matchedIds = fetched[0]?.ids || []
+                for (let i = 1; i < fetched.length && matchedIds.length > 0; i++) {
+                    const nextSet = new Set(fetched[i]!.ids)
+                    matchedIds = matchedIds.filter(id => nextSet.has(id))
+                }
+
+                // If any positive rule fell back to -all.nozomi while a language rule is active, intersect with index-<lang>.nozomi
+                if (lang && posNonLang.length > 0 && fetched.some(f => !f.usedLang) && matchedIds.length > 0) {
+                    const langIds = await this.fetchAllNozomiIds(`index-${encodeURIComponent(lang)}.nozomi`)
+                    if (langIds && langIds.length > 0) {
+                        const langSet = new Set(langIds)
+                        matchedIds = matchedIds.filter(id => langSet.has(id))
+                    }
+                }
+
+                // Subtract negative rules via their .nozomi feeds
+                if (negRules.length > 0 && matchedIds.length > 0) {
+                    const negFetched = await Promise.all(
+                        negRules.map(r => this.fetchRuleNozomiIds(r))
+                    )
+                    const excluded = new Set<number>()
+                    for (const nf of negFetched) {
+                        for (const id of nf.ids) excluded.add(id)
+                    }
+                    if (excluded.size > 0) {
+                        matchedIds = matchedIds.filter(id => !excluded.has(id))
+                    }
+                }
+
+                if (matchedIds.length > 0) {
+                    const batchLimit = 25
+                    let offset = 0
+                    const matchedItems: PartialSourceManga[] = []
+                    // Only pass rules that couldn't be verified via .nozomi (none here, so build directly)
+                    while (offset < matchedIds.length && matchedItems.length < batchLimit) {
+                        const nextBatch = matchedIds.slice(offset, offset + batchLimit)
+                        offset += nextBatch.length
+                        const batchItems = await Promise.all(
+                            nextBatch.map(id => this.buildPartialSourceManga(id))
+                        )
+                        for (const item of batchItems) {
+                            if (item) matchedItems.push(item)
+                        }
+                    }
+
+                    const nextMetadata = offset < matchedIds.length ? { allIds: matchedIds, offset, rules: [] } : undefined
+                    return App.createPagedResults({
+                        results: matchedItems,
+                        metadata: nextMetadata
+                    })
+                }
+                return App.createPagedResults({ results: [] })
             }
         }
 
